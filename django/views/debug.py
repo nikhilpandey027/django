@@ -5,6 +5,7 @@ import re
 import sys
 import types
 import warnings
+from io import StringIO
 from pathlib import Path
 
 from django.conf import settings
@@ -466,7 +467,11 @@ class ExceptionReporter:
                 source = loader.get_source(module_name)
             except ImportError:
                 pass
-            if source is not None:
+            if isinstance(source, str):
+                # Use the same newline boundaries as the Python tokenizer.
+                with StringIO(source, newline=None) as lines:
+                    source = [line.removesuffix("\n") for line in lines]
+            elif source is not None:
                 source = source.splitlines()
         if source is None:
             try:

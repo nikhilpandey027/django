@@ -1069,6 +1069,29 @@ class ExceptionReporterTests(SimpleTestCase):
             text,
         )
 
+    def test_reporting_frames_with_non_newline_separators(self):
+        pre_context = ['marker = "\u2028\u2029"', "\f", "def fail():"]
+        context_line = "    raise ValueError('failed')"
+        for newline in ("\n", "\r\n", "\r"):
+            with self.subTest(newline=newline):
+                source = newline.join([*pre_context, context_line, ""])
+                loader = mock.Mock()
+                loader.get_source.return_value = source
+                namespace = {"__name__": "generated", "__loader__": loader}
+                exec(compile(source, "<generated>", "exec"), namespace)
+                try:
+                    namespace["fail"]()
+                except ValueError:
+                    reporter = ExceptionReporter(None, *sys.exc_info())
+                else:
+                    self.fail("The generated function should raise ValueError.")
+
+                frame = reporter.get_traceback_frames()[-1]
+                self.assertEqual(frame["lineno"], 4)
+                self.assertEqual(frame["context_line"], context_line)
+                self.assertEqual(frame["pre_context"], pre_context)
+                self.assertEqual(frame["post_context"], [])
+
     def test_reporting_frames_source_not_match(self):
         try:
             source = "def funcName():\n    raise Error('Whoops')\nfuncName()"
